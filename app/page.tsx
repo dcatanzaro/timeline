@@ -1,20 +1,20 @@
 import Timeline from "@/components/Timeline";
-import milestones from "@/data/timeline.json";
 import Image from "next/image";
-import { Milestone } from "@/types";
+import { getMilestones } from "@/lib/posts";
+import { getImageAsset } from "@/lib/images";
 
 export default function Home() {
   return (
-    <main className="min-h-screen py-12 px-4">
+    <main id="main-content" className="min-h-screen py-12 px-4">
       <div className="max-w-5xl mx-auto">
         <header className="text-center mb-16">
           <div className="mb-8">
             <Image
-              src="/images_opt/damiancatanzaro.png"
+              {...getImageAsset("damiancatanzaro.png")}
               alt="Damián Catanzaro"
               className="w-32 h-32 md:w-40 md:h-40 rounded-full mx-auto border-4 border-slate-700 shadow-lg object-cover"
-              width={400}
-              height={400}
+              sizes="(min-width: 768px) 160px, 128px"
+              preload
             />
           </div>
           <h1 className="text-5xl md:text-6xl font-bold text-white mb-6">
@@ -57,7 +57,7 @@ export default function Home() {
           </div>
         </header>
 
-        <Timeline milestones={milestones as Milestone[]} />
+        <Timeline milestones={getMilestones()} />
       </div>
     </main>
   );

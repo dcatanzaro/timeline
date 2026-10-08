@@ -1,140 +1,86 @@
-import fs from "fs";
-import path from "path";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import MarkdownWithTweets from "@/components/MarkdownWithTweets";
 import ImageGallery from "@/components/ImageGallery";
 import TweetEmbed from "@/components/TweetEmbed";
-import matter from "gray-matter";
-import timelineData from "@/data/timeline.json";
+import { calculateAge, formatDate } from "@/lib/dates";
+import { getMilestones, getPost, getPostNavigation } from "@/lib/posts";
+import { getSiteUrl, site } from "@/lib/site";
 
-export async function generateStaticParams() {
-  const postsDirectory = path.join(process.cwd(), "posts");
-  const filenames = fs.readdirSync(postsDirectory);
+type PostPageProps = { params: Promise<{ slug: string }> };
 
-  return filenames.map((filename) => ({
-    slug: filename.replace(/\.md$/, ""),
-  }));
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return getMilestones().flatMap((item) => item.slug ? [{ slug: item.slug }] : []);
 }
 
-export default async function PostPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
+export async function generateMetadata({ params }: PostPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const postsDirectory = path.join(process.cwd(), "posts");
-  const fullPath = path.join(postsDirectory, `${slug}.md`);
-
-  let content = "";
-  let frontmatter: any = {};
-  try {
-    const fileContent = fs.readFileSync(fullPath, "utf8");
-    const { data, content: markdownContent } = matter(fileContent);
-    frontmatter = data;
-    content = markdownContent;
-  } catch (error) {
-    console.error(`Error reading file ${fullPath}:`, error);
-
-    return (
-      <div className="min-h-screen py-12 px-4">
-        <div className="max-w-3xl mx-auto">
-          <div className="bg-gray-800/80 backdrop-blur-sm rounded-2xl p-8 shadow-lg">
-            <h1 className="text-3xl font-bold text-white mb-4">
-              Post not found
-            </h1>
-            <Link href="/" className="text-blue-400 hover:text-blue-300">
-              ← Volver
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const currentIndex = timelineData.findIndex((item) => item.slug === slug);
-  const currentPost = timelineData[currentIndex];
-  const previousPost = currentIndex > 0 ? timelineData[currentIndex - 1] : null;
-  const nextPost =
-    currentIndex < timelineData.length - 1
-      ? timelineData[currentIndex + 1]
-      : null;
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const month = date.toLocaleDateString("es-ES", { month: "long" });
-    const year = date.getFullYear();
-    return `${month.charAt(0).toUpperCase() + month.slice(1)} ${year}`;
+  const post = getPost(slug);
+  if (!post) notFound();
+  const { title, description, date } = post.milestone;
+  const summary = description || `${title}: un hito en el recorrido de ${site.name}.`;
+  const url = getSiteUrl();
+  return {
+    title,
+    description: summary,
+    alternates: url ? { canonical: new URL(`/posts/${slug}`, url).href } : undefined,
+    openGraph: {
+      title,
+      description: summary,
+      type: "article",
+      locale: "es_AR",
+      siteName: site.name,
+      ...(url ? { url: new URL(`/posts/${slug}`, url).href, images: [new URL("/opengraph-image", url).href] } : {}),
+      // The milestone date is the event date, not the publication date.
+      tags: [formatDate(date)],
+    },
+    twitter: { card: "summary_large_image", title, description: summary },
   };
+}
 
-  const calculateAge = (dateString: string) => {
-    const milestoneDate = new Date(dateString);
-    const birthDate = new Date("1995-05-05");
-    let age = milestoneDate.getFullYear() - birthDate.getFullYear();
-    const monthDiff = milestoneDate.getMonth() - birthDate.getMonth();
-    if (
-      monthDiff < 0 ||
-      (monthDiff === 0 && milestoneDate.getDate() < birthDate.getDate())
-    ) {
-      age--;
-    }
-    return age;
-  };
+export default async function PostPage({ params }: PostPageProps) {
+  const { slug } = await params;
+  const post = getPost(slug);
+  if (!post) notFound();
+  const { milestone, content, frontmatter } = post;
+  const { previous, next } = getPostNavigation(slug);
 
   return (
-    <div className="min-h-screen to-gray-900 py-12 px-4">
+    <main id="main-content" className="min-h-screen py-12 px-4">
       <div className="max-w-3xl mx-auto">
-        <BackButton />
-
-        {frontmatter.tweets && frontmatter.tweets.length > 0 && (
-          <div className="mb-6">
-            {frontmatter.tweets.map((tweetId: string) => (
-              <TweetEmbed key={tweetId} tweetId={tweetId} />
-            ))}
-          </div>
-        )}
-
-        <article className="bg-gray-800/80 backdrop-blur-sm rounded-2xl p-8 shadow-lg">
-          {currentPost && (
+        <BackButton milestoneId={milestone.id} />
+        <article className="bg-gray-800/80 backdrop-blur-sm rounded-2xl p-6 sm:p-8 shadow-lg">
+          <header className="mb-6">
             <div className="text-sm text-blue-400 font-semibold mb-4">
-              {formatDate(currentPost.date)} • {calculateAge(currentPost.date)}{" "}
-              años
+              <time dateTime={milestone.date}>{formatDate(milestone.date)}</time> • {calculateAge(milestone.date)} años
             </div>
-          )}
-          <div className="prose prose-slate prose-invert max-w-none">
-            <MarkdownWithTweets content={content} />
-          </div>
-
-          {frontmatter.gallery && frontmatter.gallery.length > 0 && (
-            <ImageGallery images={frontmatter.gallery} />
-          )}
+            <h1 className="text-3xl sm:text-4xl font-bold">{milestone.title}</h1>
+          </header>
+          {frontmatter.tweets.map((tweetId) => <TweetEmbed key={tweetId} tweetId={tweetId} />)}
+          <MarkdownWithTweets content={content} title={milestone.title} />
+          {frontmatter.gallery.length > 0 && <ImageGallery images={frontmatter.gallery} title={milestone.title} />}
         </article>
-
-        {(previousPost || nextPost) && (
-          <div className="mt-8 flex justify-between gap-4">
-            {previousPost && previousPost.slug && (
-              <Link
-                href={`/posts/${previousPost.slug}`}
-                className="flex-1 bg-gray-800/80 backdrop-blur-sm rounded-xl p-6 shadow-lg hover:bg-gray-700/80 transition-colors text-left"
-              >
-                <div className="text-blue-400 text-sm mb-1">← Previous</div>
-                <div className="text-white font-semibold">
-                  {previousPost.title}
-                </div>
+        {(previous || next) && (
+          <nav aria-label="Otros hitos" className="mt-8 flex flex-col sm:flex-row justify-between gap-4">
+            {previous?.slug && (
+              <Link href={`/posts/${previous.slug}`} rel="prev" className="flex-1 bg-gray-800/80 rounded-xl p-6 shadow-lg hover:bg-gray-700/80 transition-colors text-left">
+                <div className="text-blue-400 text-sm mb-1">← Anterior</div>
+                <div className="text-white font-semibold">{previous.title}</div>
               </Link>
             )}
-            {nextPost && nextPost.slug && (
-              <Link
-                href={`/posts/${nextPost.slug}`}
-                className="flex-1 bg-gray-800/80 backdrop-blur-sm rounded-xl p-6 shadow-lg hover:bg-gray-700/80 transition-colors text-right"
-              >
-                <div className="text-blue-400 text-sm mb-1">Next →</div>
-                <div className="text-white font-semibold">{nextPost.title}</div>
+            {next?.slug && (
+              <Link href={`/posts/${next.slug}`} rel="next" className="flex-1 bg-gray-800/80 rounded-xl p-6 shadow-lg hover:bg-gray-700/80 transition-colors text-right">
+                <div className="text-blue-400 text-sm mb-1">Siguiente →</div>
+                <div className="text-white font-semibold">{next.title}</div>
               </Link>
             )}
-          </div>
+          </nav>
         )}
       </div>
-    </div>
+    </main>
   );
 }

@@ -3,12 +3,14 @@
 import { useState } from "react";
 import Image from "next/image";
 import ImageLightbox from "./ImageLightbox";
+import { getImageAsset } from "@/lib/images";
 
 interface ImageGalleryProps {
   images: string[];
+  title: string;
 }
 
-export default function ImageGallery({ images }: ImageGalleryProps) {
+export default function ImageGallery({ images, title }: ImageGalleryProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -22,18 +24,20 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
   return (
     <>
       <div className="my-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className={`grid grid-cols-1 ${images.length > 1 ? "sm:grid-cols-2" : ""} gap-4`}>
           {images.map((image, index) => (
-            <div
+            <button
               key={index}
-              className="relative rounded-lg overflow-hidden bg-gray-700 cursor-pointer group"
+              type="button"
+              aria-label={`Ampliar imagen ${index + 1} de ${images.length}: ${title}`}
+              aria-haspopup="dialog"
+              className="relative rounded-lg overflow-hidden bg-gray-700 cursor-pointer group self-start"
               onClick={() => handleImageClick(index)}
             >
               <Image
-                width={1000}
-                height={1000}
-                src={`/images_opt/${image}`}
-                alt={`Gallery image ${index + 1}`}
+                {...getImageAsset(image)}
+                sizes={images.length === 1 ? "(min-width: 768px) 704px, calc(100vw - 80px)" : "(min-width: 768px) 344px, (min-width: 640px) calc(50vw - 48px), calc(100vw - 80px)"}
+                alt={`${title} — imagen ${index + 1}`}
                 className="w-full h-auto group-hover:scale-105 transition-transform duration-300"
               />
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
@@ -51,7 +55,7 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
                   />
                 </svg>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -60,6 +64,7 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
         <ImageLightbox
           images={images}
           currentIndex={currentIndex}
+          title={title}
           onClose={() => setLightboxOpen(false)}
         />
       )}

@@ -2,29 +2,41 @@
   "name": "timeline_journey",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.0.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "pnpm images && next dev",
+    "build": "pnpm images && pnpm validate-content && next build",
     "start": "next start",
-    "lint": "eslint"
+    "images": "node scripts/prepare-images.mjs",
+    "validate-content": "tsx scripts/validate-content.ts",
+    "lint": "eslint --max-warnings 0",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "check": "pnpm images && pnpm validate-content && pnpm lint && pnpm typecheck && pnpm test"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",
-    "next": "16.1.1",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
+    "next": "^16.4.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
     "react-markdown": "^10.1.0",
-    "rehype-raw": "^7.0.0",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^25.0.3",
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^26.6.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.1.1",
+    "eslint": "^9.39.1",
+    "eslint-config-next": "^16.4.0",
+    "sharp": "^0.35.5",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "tsx": "^4.20.6",
+    "typescript": "~6.0.3"
   }
 }

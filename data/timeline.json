@@ -33,6 +33,7 @@
     "id": 5,
     "date": "2011-08-01",
     "title": "Programación Web",
+    "description": "",
     "image": "html_css_js.png",
     "slug": "web-programming"
   },
