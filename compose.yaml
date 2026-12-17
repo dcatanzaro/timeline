@@ -1,0 +1,22 @@
+name: ubuntugeneral-timeline-prod
+services:
+  timeline:
+    build:
+      context: .
+      args:
+        SITE_URL: ${SITE_URL:?Se requiere el origen público de Timeline}
+    image: ubuntugeneral/timeline:${RELEASE_TAG:-local}
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3000}:3000"
+    environment:
+      SITE_URL: ${SITE_URL:?Se requiere el origen público de Timeline}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', {redirect:'manual'}).then(r => process.exit(r.status === 200 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: local
